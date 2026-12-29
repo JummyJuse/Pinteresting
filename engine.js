@@ -19,8 +19,9 @@ function descriptor(im,x,y,w,h,angle=0){
 }
 function sourceVariants(im,seed=1){
   const rand=rng(seed),variants=[{crop:[0,0,1,1],desc:descriptor(im,im.width/2,im.height/2,im.width,im.height)}];
-  for(const size of [.85,.70,.55,.42,.34])for(let n=0;n<3;n++){
-    const x=rand()*(1-size),y=rand()*(1-size);
+  // Stratify each zoom level across the source rather than repeatedly cropping its center.
+  for(const size of [.995,.98,.94,.88,.80,.70,.60,.50,.40,.32,.25,.20])for(let n=0;n<4;n++){
+    const x=(n%2+rand())*.5*(1-size),y=(Math.floor(n/2)+rand())*.5*(1-size);
     variants.push({crop:[x,y,size,size],desc:descriptor(im,(x+size/2)*im.width,(y+size/2)*im.height,size*im.width,size*im.height)});
   }
   return variants;
@@ -31,51 +32,141 @@ function score(a,b,shape){let d=0;for(let i=0;i<27;i+=3){for(let c=0;c<3;c++){co
 }
 function edge(target,x,y,s){const a=pixel(target,x-s,y),b=pixel(target,x+s,y),c=pixel(target,x,y-s),d=pixel(target,x,y+s);return Math.sqrt(Math.max(dist(a,b),dist(c,d)))/255;}
 function maskAt(mask,x,y){return mask.data[(clamp(Math.round(y),0,mask.height-1)*mask.width+clamp(Math.round(x),0,mask.width-1))*4+3];}
-function layout(target,mask,sources,opt){
+// A compact color index bounds the number of candidate crops examined per tile.
+const BIN=8;
+function colorBin(rgb){return rgb.reduce((n,v,i)=>n+Math.min(BIN-1,Math.floor(v*BIN/256))*BIN**i,0);}
+function buildIndex(sources,minCrop,cropped){
+  const bins=Array.from({length:BIN**3},()=>[]),bySource=[];
+  for(let i=0;i<sources.length;i++){
+    const vs=sources[i].variants||[{crop:[0,0,1,1],desc:sources[i].desc}];
+    const eligible=cropped?vs.slice(1).filter(v=>v.crop[2]>=minCrop-1e-6):vs.slice(0,1);
+    bySource.push(eligible);
+    for(const v of eligible)bins[colorBin(v.desc.mean)].push({i,v});
+  }
+  return {bins,bySource,hasItems:bins.some(b=>b.length>0),orders:new Map()};
+}
+function nearby(index,goal,rand){
+  const key=colorBin(goal);let order=index.orders.get(key);
+  if(!order){
+    const rgb=n=>[n%BIN,Math.floor(n/BIN)%BIN,Math.floor(n/(BIN*BIN))];
+    const a=rgb(key);
+    order=index.bins.map((b,i)=>({i,b,d:dist(a,rgb(i))})).filter(x=>x.b.length).sort((a,b)=>a.d-b.d);
+    index.orders.set(key,order);
+  }
+  const found=[];let visited=0;
+  for(const {b} of order){
+    const remaining=240-found.length;if(remaining<=0)break;
+    const take=Math.min(b.length,Math.max(32,Math.min(96,remaining))),offset=Math.floor(rand()*b.length);
+    for(let n=0;n<take;n++)found.push(b[(offset+Math.floor(n*b.length/take))%b.length]);
+    if(++visited>=4&&found.length>=100)break;
+  }
+  return found;
+}
+function regions(mask,regionMap,styles,opt){
+  const groups=new Map();
+  for(let y=0;y<mask.height;y++)for(let x=0;x<mask.width;x++){
+    const k=y*mask.width+x,a=mask.data[k*4+3];if(!a)continue;
+    const id=regionMap?regionMap[k]:1;if(!id)continue;
+    let r=groups.get(id);
+    if(!r){r={id,opt:styles?.[id]||opt,x0:x,x1:x,y0:y,y1:y,max:a,first:{x,y}};groups.set(id,r);}
+    else{r.x0=Math.min(r.x0,x);r.x1=Math.max(r.x1,x);r.y0=Math.min(r.y0,y);r.y1=Math.max(r.y1,y);r.max=Math.max(r.max,a);}
+  }
+  return [...groups.values()].sort((a,b)=>a.id-b.id);
+}
+function layout(target,mask,sources,opt,regionMap=null,styles=null){
   if(!sources.length)return [];
-  const rand=rng(opt.seed),out=[],used=new Uint16Array(sources.length);
-  let maxAlpha=0;for(let i=3;i<mask.data.length;i+=4){if(mask.data[i]>maxAlpha)maxAlpha=mask.data[i];if(maxAlpha===255)break;}
-  if(maxAlpha<8)return [];
-  const base=opt.size*Math.max(target.width,target.height)/1000,passes=Math.ceil(opt.layers*Math.max(1,maxAlpha/64));
-  const minCrop=1/(1+(opt.cropZoom||0));
-  const variants=sources.map(s=>(s.variants||[{crop:[0,0,1,1],desc:s.desc}]).filter(v=>v.crop[2]>=minCrop-1e-6));
-  const density=(x,y)=>{const a=maskAt(mask,x,y);return a<8?0:Math.min(4,Math.max(1,a/64));};
-  for(let pass=0;pass<passes;pass++){
-    const spacing=Math.max(3,base*(1-opt.overlap*.65)*(pass===0?1:.7));
-    const rows=Math.ceil(target.height/spacing),cols=Math.ceil(target.width/spacing);
-    const points=[];
-    for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){const x=clamp((col+.5+(rand()-.5)*.65)*spacing,0,target.width-1),y=clamp((row+.5+(rand()-.5)*.65)*spacing,0,target.height-1);
-      const amount=density(x,y);if(!amount)continue;let e=edge(target,x,y,Math.max(1,spacing*.4));
-      const coverage=clamp(amount*opt.layers-pass,0,1);if(coverage<=0)continue;
-      if(pass>0&&rand()>coverage*(.55+Math.min(.45,e)))continue;points.push({x,y,e});
-      if(pass===0&&opt.detail>0&&e>.15){for(let k=0;k<Math.min(3,Math.ceil(e*opt.detail*5));k++){let xx=clamp(x+(rand()-.5)*spacing,0,target.width-1),yy=clamp(y+(rand()-.5)*spacing,0,target.height-1);if(maskAt(mask,xx,yy)>8)points.push({x:xx,y:yy,e:e+.25});}}
-    }
-    // Broad pieces underneath, detail pieces above.
-    points.sort((a,b)=>a.e-b.e);
-    for(const {x,y,e} of points){
-      if(out.length>=35000)return out;
-      const variation=1+(rand()*2-1)*opt.variation;
-      const size=Math.max(4,base*variation*(pass?0.82:1)/(1+e*opt.detail*2.2));
+  const out=[],used=new Uint32Array(sources.length),recent=Array.from({length:sources.length},()=>[]);
+  const groups=regions(mask,regionMap,styles,opt),indexes=new Map();
+  const indexFor=(zoom,crop)=>{
+    const key=crop?zoom:'full';
+    if(!indexes.has(key)){if(indexes.size>=5){for(const k of indexes.keys())if(k!=='full'){indexes.delete(k);break;}}indexes.set(key,buildIndex(sources,1/(1+zoom),crop));}
+    return indexes.get(key);
+  };
+  for(const region of groups){
+    const o={...opt,...region.opt,seed:opt.seed};
+    const rand=rng((opt.seed+Math.imul(region.id-1,2654435761))>>>0);
+    const base=o.size*Math.max(target.width,target.height)/1000;
+    const passes=Math.ceil(o.layers*region.max/64);
+    const density=(x,y)=>{
+      const xx=clamp(Math.round(x),0,mask.width-1),yy=clamp(Math.round(y),0,mask.height-1),k=yy*mask.width+xx;
+      return regionMap&&regionMap[k]!==region.id?0:mask.data[k*4+3]/64;
+    };
+    const full=indexFor(0,false),cropIndex=o.cropChance>0&&o.cropZoom>0?indexFor(o.cropZoom,true):null;
+    const place=({x,y,e},pass)=>{
+      // Symmetric multiplicative variation: 300% spans 1/4 to 4x nominal size.
+      const factor=Math.pow(1+o.variation,rand()*2-1);
+      const size=Math.max(2,base*factor*(pass?0.82:1)/(1+e*o.detail*2.2));
       let angle=0;
-      if(opt.mode==='random')angle=(rand()*2-1)*opt.rotation*Math.PI/180;
-      if(opt.mode==='stacked'){const cluster=Math.floor(x/(base*3))+73*Math.floor(y/(base*3))+pass*19;const rr=rng(opt.seed+cluster);angle=((rr()-.5)*1.6+(rand()-.5)*.4)*opt.rotation*Math.PI/180;}
+      if(o.mode==='random')angle=(rand()*2-1)*o.rotation*Math.PI/180;
+      if(o.mode==='stacked'){const cluster=Math.floor(x/(base*3))+73*Math.floor(y/(base*3))+pass*19;const rr=rng(o.seed+cluster);angle=((rr()-.5)*1.6+(rand()-.5)*.4)*o.rotation*Math.PI/180;}
       const goal=descriptor(target,x,y,size,size,angle);
-      const shortlist=[],useCrop=rand()<(opt.cropChance||0),choice=Math.floor(rand()*0xffffffff);
-      for(let i=0;i<sources.length;i++){
-        const entries=variants[i],v=useCrop&&entries.length>1?entries[1+((choice+Math.imul(i,2654435761))>>>0)%(entries.length-1)]:entries[0];
-        const d=dist(goal.mean,v.desc.mean)+used[i]*opt.reuse*130;
-        if(shortlist.length<10||d<shortlist.at(-1).d){shortlist.push({i,d,v});shortlist.sort((a,b)=>a.d-b.d);if(shortlist.length>10)shortlist.pop();}
+      const useCrop=!!cropIndex&&rand()<o.cropChance&&cropIndex.hasItems;
+      const index=useCrop?cropIndex:full;
+      const candidates=nearby(index,goal.mean,rand);
+      // A few alternatives outside the nearest color bins let high diversity settings escape repeated sources.
+      if(o.reuse>0)for(let k=0;k<Math.min(sources.length,Math.ceil(36*o.reuse));k++){
+        const i=Math.floor(rand()*sources.length),vs=index.bySource[i];if(!vs.length)continue;
+        let v=vs[Math.floor(rand()*vs.length)];
+        for(let j=0;j<Math.min(5,vs.length);j++){const alt=vs[Math.floor(rand()*vs.length)];if(dist(goal.mean,alt.desc.mean)<dist(goal.mean,v.desc.mean))v=alt;}
+        candidates.push({i,v});
       }
-      let best=null;
-      for(const {i,v} of shortlist){const src=sources[i],aspect=clamp(src.aspect,.45,2.2);
-        const w=size*Math.sqrt(aspect),h=size/Math.sqrt(aspect),g=descriptor(target,x,y,w,h,angle);
-        const d=score(g,v.desc,opt.shape)+used[i]*opt.reuse*130+rand()*opt.randomness*1600;
+      const penalties=new Map();
+      const penalty=i=>{
+        if(penalties.has(i))return penalties.get(i);
+        const expected=Math.max(1,out.length/sources.length);
+        let local=0;
+        for(const p of recent[i]){
+          const radius=Math.max(base,size,p.size)*2.5;
+          const d=Math.hypot(x-p.x,y-p.y)/radius;
+          local=Math.max(local,Math.max(0,1-d)**2);
+        }
+        const value=o.reuse*(Math.min(8,used[i]/expected)*2800+local*80000);
+        penalties.set(i,value);return value;
+      };
+      // Rerank actual crop content by both local shape and color, not just mean color.
+      const perSource=new Map();
+      for(const {i,v} of candidates){
+        const d=score(goal,v.desc,o.shape)+penalty(i)+rand()*o.randomness*1600;
+        let list=perSource.get(i);if(!list){list=[];perSource.set(i,list);}
+        if(list.some(x=>x.v===v))continue;
+        if(list.length<2||d<list.at(-1).d){list.push({i,v,d});list.sort((a,b)=>a.d-b.d);if(list.length>2)list.pop();}
+      }
+      const shortlist=[...perSource.values()].flat().sort((a,b)=>a.d-b.d).slice(0,12);
+      let best=null;const goals=new Map();
+      for(const {i,v} of shortlist){
+        const src=sources[i],aspect=clamp(src.aspect,.45,2.2),w=size*Math.sqrt(aspect),h=size/Math.sqrt(aspect);
+        let g=goals.get(aspect);if(!g){g=descriptor(target,x,y,w,h,angle);goals.set(aspect,g);}
+        const d=score(g,v.desc,o.shape)+penalty(i)+rand()*o.randomness*1600;
         if(!best||d<best.d)best={i,d,w,h,g,v};
       }
-      used[best.i]++;
-      out.push({x,y,w:best.w,h:best.h,angle,i:best.i,pass,crop:best.v.crop,tint:best.g.mean.map((v,k)=>(v-best.v.desc.mean[k])/255*opt.tint)});
+      if(!best)return;
+      used[best.i]++;const history=recent[best.i];history.push({x,y,size});if(history.length>16)history.shift();
+      out.push({x,y,w:best.w,h:best.h,angle,i:best.i,pass,region:region.id,crop:best.v.crop,tint:best.g.mean.map((v,k)=>(v-best.v.desc.mean[k])/255*o.tint)});
+    };
+    const before=out.length;
+    for(let pass=0;pass<passes;pass++){
+      const spacing=Math.max(3,base*(1-o.overlap*.65)*(pass===0?1:.7));
+      const points=[];
+      const minRow=Math.max(0,Math.floor(region.y0/spacing)-1),maxRow=Math.min(Math.ceil(target.height/spacing),Math.ceil(region.y1/spacing)+1);
+      const minCol=Math.max(0,Math.floor(region.x0/spacing)-1),maxCol=Math.min(Math.ceil(target.width/spacing),Math.ceil(region.x1/spacing)+1);
+      for(let row=minRow;row<maxRow;row++)for(let col=minCol;col<maxCol;col++){
+        const x=clamp((col+.5+(rand()-.5)*.65)*spacing,0,target.width-1),y=clamp((row+.5+(rand()-.5)*.65)*spacing,0,target.height-1);
+        const amount=density(x,y),coverage=clamp(amount*o.layers-pass,0,1);if(coverage<=0)continue;
+        const e=edge(target,x,y,Math.max(1,spacing*.4));
+        if(rand()>coverage*(pass===0?1:.55+Math.min(.45,e)))continue;
+        points.push({x,y,e});
+        if(pass===0&&o.detail>0&&e>.15)for(let k=0;k<Math.min(3,Math.ceil(e*o.detail*5));k++){
+          const xx=clamp(x+(rand()-.5)*spacing,0,target.width-1),yy=clamp(y+(rand()-.5)*spacing,0,target.height-1);
+          if(density(xx,yy)>0)points.push({x:xx,y:yy,e:e+.25});
+        }
+      }
+      points.sort((a,b)=>a.e-b.e);
+      for(const p of points){if(out.length>=35000)return out;place(p,pass);}
     }
-  }return out;
+    // A very small or sparse stroke should still produce at least one tile.
+    if(out.length===before&&out.length<35000){const {x,y}=region.first;place({x,y,e:edge(target,x,y,Math.max(1,base*.4))},0);}
+  }
+  return out;
 }
 function shader(gl,type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
 function gpuRender(canvas,sources,tiles){

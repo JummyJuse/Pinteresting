@@ -18,7 +18,7 @@ test('paint density adds more local tiles and respects unpainted centers',()=>{
 test('crop variants use different in-bounds source regions and obey zoom',()=>{
  const input=image(128,128,200,30,30);
  const variants=E.sourceVariants(input,13);
- assert.equal(variants.length,16);assert.ok(variants.every(({crop:[x,y,w,h]})=>x>=0&&y>=0&&x+w<=1.00001&&y+h<=1.00001));
+ assert.equal(variants.length,49);assert.ok(variants.every(({crop:[x,y,w,h]})=>x>=0&&y>=0&&x+w<=1.00001&&y+h<=1.00001));
  const lib=[{aspect:1,desc:variants[0].desc,variants}];
  const target=image(100,100,200,30,30),mask=image(100,100,0,0,0,64);
  const cropped=E.layout(target,mask,lib,{...options,cropChance:1,cropZoom:1});
@@ -26,4 +26,42 @@ test('crop variants use different in-bounds source regions and obey zoom',()=>{
  assert.ok(new Set(cropped.map(t=>t.crop.join(','))).size>3);
  const full=E.layout(target,mask,lib,{...options,cropChance:0,cropZoom:2});
  assert.ok(full.every(t=>t.crop[2]===1));
+});
+test('stroke regions retain independent tile sizes and orientation settings',()=>{
+ const target=image(240,160,200,30,30),mask=image(240,160,0,0,0,64),regions=new Uint16Array(240*160);
+ for(let y=0;y<160;y++)for(let x=0;x<240;x++)regions[y*240+x]=x<120?1:2;
+ const common={...options,variation:0,detail:0,overlap:0,layers:1,mode:'aligned'};
+ const styles=[null,{...common,size:20},{...common,size:100,mode:'random',rotation:80}];
+ const tiles=E.layout(target,mask,src,common,regions,styles);
+ const small=tiles.filter(t=>t.region===1),large=tiles.filter(t=>t.region===2);
+ assert.ok(small.length>large.length*5&&large.length>1);
+ assert.ok(small.every(t=>t.x<120&&t.w===4.8&&t.angle===0));
+ assert.ok(large.every(t=>Math.round(t.x)>=120&&t.w===24));
+ assert.ok(large.some(t=>t.angle!==0));
+ assert.deepEqual(tiles,E.layout(target,mask,src,{...common,size:200,variation:2,rotation:0},regions,styles));
+});
+test('1% brush density is sparse and still produces pieces',()=>{
+ const target=image(200,200,200,30,30),sparse=image(200,200,0,0,0,3),normal=image(200,200,0,0,0,64);
+ const o={...options,size:30,layers:1,detail:0,variation:0};
+ const a=E.layout(target,sparse,src,o),b=E.layout(target,normal,src,o);
+ assert.ok(a.length>0&&a.length<b.length*.2,[a.length,b.length].join(','));
+});
+test('strong avoid repeats prefers diverse sources rather than one closest color',()=>{
+ const target=image(160,160,200,30,30),mask=image(160,160,0,0,0,64);
+ const library=Array.from({length:12},(_,i)=>{const im=image(96,96,200-i*2,30+i,30);return {aspect:1,desc:E.descriptor(im,48,48,96,96)};});
+ const o={...options,size:60,variation:0,detail:0,layers:1,randomness:0};
+ const a=E.layout(target,mask,library,{...o,reuse:0}),b=E.layout(target,mask,library,{...o,reuse:1});
+ assert.ok(a.every(t=>t.i===0));
+ const counts=Array(12).fill(0);b.forEach(t=>counts[t.i]++);
+ assert.ok(counts.filter(Boolean).length>=10&&Math.max(...counts)<b.length*.25,counts.join(','));
+});
+test('random crop chooses a matching region rather than unrelated parts of source',()=>{
+ const im=image(128,128,200,30,30);
+ for(let y=0;y<128;y++)for(let x=64;x<128;x++)im.data.set([30,30,220,255],(y*128+x)*4);
+ const variants=E.sourceVariants(im,23),library=[{aspect:1,desc:variants[0].desc,variants}];
+ const target=image(100,100,200,30,30),mask=image(100,100,0,0,0,64);
+ const tiles=E.layout(target,mask,library,{...options,cropChance:1,cropZoom:4,variation:0,detail:0,layers:1});
+ assert.ok(tiles.length>10&&tiles.every(t=>t.crop[2]<1));
+ const selected=tiles.map(t=>variants.find(v=>v.crop===t.crop).desc.mean);
+ assert.ok(selected.every(m=>m[0]>175&&m[2]<60),JSON.stringify(selected.slice(0,4)));
 });
