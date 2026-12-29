@@ -11,6 +11,9 @@ Open the repository's **Actions** tab, choose a successful **Windows EXE** run, 
 4. Adjust tile size, size variation, rotation, overlapping layers, edge detail, shape matching, variety, repeat penalty, and color correction. Stacked random uses locally correlated orientations; fully random varies them independently.
 5. Generate collage, compare with original, then export PNG. The original photo is preserved outside the mask, and source images remain recognizable inside it.
 
+## Public board browser
+Click **Browse public boards** to open a temporary, unsigned-in Pinterest browser. Paste a public profile or board link, or try a board search. Navigate and scroll normally, then click **Import visible pins** to download the displayed pin images into your collage library. Scroll and repeat for more. No API token or server is used for this mode. It is not a full-board crawler and does not bypass login prompts, access restrictions, or use undocumented endpoints. Pinterest may restrict anonymous browsing/search; direct public board links are often the most practical starting point. Use only material you have permission to download and reuse, and follow Pinterest's terms.
+
 ## Pinterest account
 Normal users click **Sign in with Pinterest** and authorize read-only access in their browser. The app requests `boards:read` and `pins:read`, and downloads images from selected boards. There is also an advanced manual developer-token option for testing. All credentials stay in memory during the desktop session; the app automatically renews access tokens when necessary, and clears them on disconnection. It does not collect Pinterest passwords. Login requires the publisher to configure and deploy the authentication service; until then the sign-in button is disabled and local imports remain fully functional.
 

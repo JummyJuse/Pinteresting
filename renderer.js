@@ -50,6 +50,8 @@ $('generate').onclick=generate;$('mode').onchange=$('seed').onchange=$('gpu').on
 $('original').onclick=()=>{showingOriginal=!showingOriginal;$('original').textContent=showingOriginal?'Show collage':'Show original';draw();};
 $('export').onclick=async()=>{if(!result)return;try{if(await ui.save(result.toDataURL('image/png')))status('PNG exported');}catch(e){status(e.message);}};
 $('portal').onclick=()=>ui.devportal();
+$('openPublicBrowser').onclick=()=>ui.openPublicBrowser().catch(e=>status(e.message));
+ui.onPublicImages(items=>{addSources(items).catch(e=>status(e.message));});
 $('privacyPolicy').onclick=()=>ui.privacyPolicy();
 $('softwareLicense').onclick=()=>ui.softwareLicense();
 let loginAttempt=0,oauthConfigured=false;

@@ -1,12 +1,12 @@
 {
   "name": "pinteresting",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Procedural photo collage studio",
   "author": "Pinteresting",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test.cjs auth-server/test.cjs",
+    "test": "node --test test.cjs auth-server/test.cjs public-browser-test.cjs",
     "build:win": "electron-builder --win portable --x64",
     "configure:auth": "node configure-auth.cjs"
   },
@@ -29,7 +29,13 @@
       "auth-client.cjs",
       "auth-config.json",
       "LICENSE.md",
-      "PRIVACY.md"
+      "PRIVACY.md",
+      "public-browser.cjs",
+      "public-browser-utils.cjs",
+      "public-browser-preload.cjs",
+      "public-browser.html",
+      "public-browser.css",
+      "public-browser-ui.js"
     ],
     "win": {
       "target": "portable",

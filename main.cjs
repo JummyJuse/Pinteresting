@@ -3,6 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 let win;
 const {AuthClient}=require('./auth-client.cjs');
+const {installPublicBrowser}=require('./public-browser.cjs');
 const auth=new AuthClient({url:(!app.isPackaged&&process.env.PINTEREST_AUTH_URL)||require('./auth-config.json').url,openBrowser:url=>shell.openExternal(url)});
 const imageExt = /\.(png|jpe?g|webp|gif|bmp|avif)$/i;
 const mime = p => ({'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif','.bmp':'image/bmp','.avif':'image/avif'})[path.extname(p).toLowerCase()] || 'application/octet-stream';
@@ -78,5 +79,6 @@ ipcMain.handle('save',async(_,url)=>{if(!/^data:image\/png;base64,/.test(url))th
 ipcMain.handle('devportal',()=>shell.openExternal('https://developers.pinterest.com/'));
 ipcMain.handle('privacyPolicy',()=>shell.openExternal('https://github.com/JummyJuse/Pinteresting/blob/main/PRIVACY.md'));
 ipcMain.handle('softwareLicense',()=>shell.openExternal('https://github.com/JummyJuse/Pinteresting/blob/main/LICENSE.md'));
+installPublicBrowser({getEditor:()=>win,compact});
 app.whenReady().then(()=>{win=new BrowserWindow({width:1450,height:950,minWidth:1000,minHeight:650,backgroundColor:'#121315',title:'Pinteresting',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.loadFile('index.html');win.webContents.setWindowOpenHandler(()=>({action:'deny'}));});
 app.on('window-all-closed',()=>app.quit());
