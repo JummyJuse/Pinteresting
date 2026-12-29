@@ -38,3 +38,9 @@ Run the Windows EXE workflow manually in Actions. The workflow embeds the public
 Set the three server environment variables privately, run `cd auth-server && npm start`, and register the server's exact callback. For loopback-only testing use an allowed localhost origin. Set `PINTEREST_AUTH_URL` in your local desktop process environment and start the desktop app using `npm start`. This runtime override is available only in unpackaged development builds.
 
 Run all automated tests from the project root using `npm test`. The auth tests simulate Pinterest's token endpoint; they do not prove live Pinterest approval or authorization.
+
+## Privacy and ownership checklist before public launch
+- Public policy: https://github.com/JummyJuse/Pinteresting/blob/main/PRIVACY.md
+- Confirm the publisher identity and add a dedicated private privacy contact, actual hosting provider and region, logging/retention periods and applicable transfer safeguards. These are not yet finalized. Review the policy with a qualified privacy professional if distributing internationally.
+- If the source repository becomes private, publish the privacy policy on a separate publicly accessible site and update the app's policy link before distributing new builds.
+- The original code is proprietary under [LICENSE.md](LICENSE.md). Existing source remains visible/forkable while this GitHub repo is public. Use a private development repository and a separate public distribution page if you wish to keep future development private.

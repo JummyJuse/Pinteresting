@@ -29,3 +29,9 @@ npm start
 npm run build:win
 ```
 The Windows workflow builds a portable x64 executable automatically on pushes to main/studio.
+
+## Privacy and ownership
+- [Privacy Policy](PRIVACY.md)
+- [Proprietary license and end-user permission](LICENSE.md)
+
+Pinteresting's original proprietary material is not open source. Official compiled releases are free to run under the end-user permission. Third-party dependencies retain their own license terms.

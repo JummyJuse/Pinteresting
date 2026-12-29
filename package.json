@@ -27,12 +27,15 @@
       "renderer.js",
       "package.json",
       "auth-client.cjs",
-      "auth-config.json"
+      "auth-config.json",
+      "LICENSE.md",
+      "PRIVACY.md"
     ],
     "win": {
       "target": "portable",
       "artifactName": "Pinteresting-${version}-Windows-x64.exe",
       "signAndEditExecutable": false
     }
-  }
+  },
+  "license": "SEE LICENSE IN LICENSE.md"
 }

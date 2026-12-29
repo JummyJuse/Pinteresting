@@ -76,5 +76,7 @@ ipcMain.handle('pins',async(_,ids)=>{
 });
 ipcMain.handle('save',async(_,url)=>{if(!/^data:image\/png;base64,/.test(url))throw Error('Invalid PNG');const r=await dialog.showSaveDialog(win,{defaultPath:'Pinteresting.png',filters:[{name:'PNG image',extensions:['png']}]});if(r.canceled)return false;await fs.writeFile(r.filePath,Buffer.from(url.split(',')[1],'base64'));return true;});
 ipcMain.handle('devportal',()=>shell.openExternal('https://developers.pinterest.com/'));
+ipcMain.handle('privacyPolicy',()=>shell.openExternal('https://github.com/JummyJuse/Pinteresting/blob/main/PRIVACY.md'));
+ipcMain.handle('softwareLicense',()=>shell.openExternal('https://github.com/JummyJuse/Pinteresting/blob/main/LICENSE.md'));
 app.whenReady().then(()=>{win=new BrowserWindow({width:1450,height:950,minWidth:1000,minHeight:650,backgroundColor:'#121315',title:'Pinteresting',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.loadFile('index.html');win.webContents.setWindowOpenHandler(()=>({action:'deny'}));});
 app.on('window-all-closed',()=>app.quit());

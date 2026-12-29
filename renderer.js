@@ -50,6 +50,8 @@ $('generate').onclick=generate;$('mode').onchange=$('seed').onchange=$('gpu').on
 $('original').onclick=()=>{showingOriginal=!showingOriginal;$('original').textContent=showingOriginal?'Show collage':'Show original';draw();};
 $('export').onclick=async()=>{if(!result)return;try{if(await ui.save(result.toDataURL('image/png')))status('PNG exported');}catch(e){status(e.message);}};
 $('portal').onclick=()=>ui.devportal();
+$('privacyPolicy').onclick=()=>ui.privacyPolicy();
+$('softwareLicense').onclick=()=>ui.softwareLicense();
 let loginAttempt=0,oauthConfigured=false;
 function displayBoards(boards){$('boardList').replaceChildren();for(const b of boards){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.value=b.id;label.append(check,document.createTextNode(b.name+(b.pins!=null?' ('+b.pins+')':'')));$('boardList').append(label);} $('importBoards').disabled=!boards.length;$('disconnect').hidden=false;status('Connected · '+boards.length+' boards');}
 function clearBoards(){$('boardList').replaceChildren();$('disconnect').hidden=true;$('importBoards').disabled=true;}
