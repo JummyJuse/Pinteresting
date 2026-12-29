@@ -14,8 +14,36 @@ jobs:
       - run: npm install
       - run: npm test
       - run: npm run build:win -- --publish never
+      - name: Check packaged executable and dependencies
+        shell: pwsh
+        run: |
+          $exe = Get-Item dist/win-unpacked/Pinteresting.exe -ErrorAction Stop
+          Get-Item dist/win-unpacked/resources/app.asar -ErrorAction Stop
+          Get-Item dist/win-unpacked/icudtl.dat -ErrorAction Stop
+          Get-FileHash $exe.FullName -Algorithm SHA256
+          Get-AuthenticodeSignature $exe.FullName | Select-Object Status, StatusMessage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pinteresting-Windows-Extracted-x64
+          path: dist/win-unpacked/
+          if-no-files-found: error
+          compression-level: 6
       - uses: actions/upload-artifact@v4
         with:
           name: Pinteresting-Windows-x64
           path: dist/*.exe
           if-no-files-found: error
+      - name: Smoke test direct Windows executable
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path dist/win-unpacked/Pinteresting.exe).Path
+          $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+          try {
+            Start-Sleep -Seconds 10
+            $p.Refresh()
+            if ($p.HasExited) { throw "Pinteresting exited early: $($p.ExitCode)" }
+            Write-Host "Pinteresting stayed running for 10 seconds."
+          } finally {
+            if (!$p.HasExited) { taskkill /PID $p.Id /T /F | Out-Host }
+          }

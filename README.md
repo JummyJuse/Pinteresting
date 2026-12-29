@@ -2,7 +2,7 @@
 A Windows photo collage studio. Paint a mask over a target photo, select an image library, and build an overlapping collage of source pictures matching the target's colors and local structure.
 
 ## Download
-Open the repository's **Actions** tab, choose a successful **Windows EXE** run, and download the **Pinteresting-Windows-x64** artifact. Unzip it and launch the portable EXE. The executable is unsigned; Windows may show a SmartScreen warning.
+Open the repository's **Actions** tab, choose a successful **Windows EXE** run, and download **Pinteresting-Windows-Extracted-x64** (recommended). Use Extract All to a normal folder under your own user account, then open Pinteresting.exe from inside the extracted folder. Keep all adjacent files in place. No administrator access is required. The optional **Pinteresting-Windows-x64** artifact contains the single-file self-extracting portable launcher. These packages are not signed by Pinteresting. If Windows blocks execution, review Windows Security Protection History and file properties; do not disable security protection. On organization-managed PCs, contact your administrator.
 
 ## Use
 1. Open a target photo.
