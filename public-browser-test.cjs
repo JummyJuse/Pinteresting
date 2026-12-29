@@ -22,3 +22,9 @@ test('Collector only returns visible, loaded, unobscured pin images',()=>{
   global.document={images:[visible,hidden,noPin],elementFromPoint:()=>visible};global.innerWidth=500;global.innerHeight=500;global.getComputedStyle=()=>({visibility:'visible',display:'block',opacity:'1'});
   try{assert.deepEqual(visiblePins(),[{url:visible.currentSrc,name:'Pin'}]);global.document.elementFromPoint=()=>({});assert.deepEqual(visiblePins(),[]);}finally{delete global.document;delete global.innerWidth;delete global.innerHeight;delete global.getComputedStyle;}
 });
+test('browser allows Pinterest sign-in but image capture rejects login routes',()=>{
+ const {browserPage,pinterestPage}=require('./public-browser-utils.cjs');
+ assert.ok(browserPage('https://www.pinterest.com/login/'));assert.equal(pinterestPage('https://www.pinterest.com/login/'),null);
+ assert.equal(browserPage('https://evil.test/login/'),null);
+ assert.equal(browserPage('https://www.pinterest.com/oauth/'),null);
+});

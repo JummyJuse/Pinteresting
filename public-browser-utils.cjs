@@ -2,6 +2,10 @@
 function pinterestPage(raw){
   try{const u=new URL(String(raw));return u.protocol==='https:'&&u.hostname==='www.pinterest.com'&&!u.username&&!u.password&&!u.port&&!/^\/(login|signup|oauth|logout|password|settings)(\/|$)/i.test(u.pathname)?u:null;}catch{return null;}
 }
+function browserPage(raw){
+  const page=pinterestPage(raw);if(page)return page;
+  try{const u=new URL(String(raw));return u.protocol==='https:'&&u.hostname==='www.pinterest.com'&&!u.username&&!u.password&&!u.port&&/^\/(login|signup|logout)(\/|$)/i.test(u.pathname)?u:null;}catch{return null;}
+}
 function destination(raw,mode='boards'){
   const value=String(raw).trim();if(!value||value.length>1000)throw Error('Enter a board URL, username or search term.');
   if(/^https?:\/\//i.test(value)){const u=new URL(value);if(u.hostname==='pinterest.com')u.hostname='www.pinterest.com';if(!pinterestPage(u))throw Error('Use a public pinterest.com page URL.');return u.href;}
@@ -15,6 +19,7 @@ function imageURL(raw){
 // No scrolling, hidden application state, cookies, or private network endpoints.
 function visiblePins(){
   const output=[],known=new Set();
+  if(document.querySelector?.('input[type=password]'))return output;
   for(const image of document.images){
     if(output.length>=120)break;
     if(!image.complete||image.naturalWidth<120||image.naturalHeight<120)continue;
@@ -30,4 +35,4 @@ function visiblePins(){
   }
   return output;
 }
-module.exports={pinterestPage,destination,imageURL,visiblePins};
+module.exports={pinterestPage,browserPage,destination,imageURL,visiblePins};

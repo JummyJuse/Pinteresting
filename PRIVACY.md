@@ -1,6 +1,6 @@
 # Pinteresting Privacy Policy
 
-**Effective:** December 28, 2026  
+**Effective:** December 29, 2026  
 **Publisher:** Pinteresting, maintained by the GitHub account [JummyJuse](https://github.com/JummyJuse).
 
 Pinteresting is an independent desktop collage editor. It is not affiliated with or endorsed by Pinterest. The app is designed to process artwork on your own computer, not on a remote image-processing service. This policy describes the current desktop software and its optional Pinterest authentication service. The hosted authentication service is not live as of this policy's effective date.
@@ -8,7 +8,7 @@ Pinteresting is an independent desktop collage editor. It is not affiliated with
 ## 1. Information used by the app
 
 - **Local photographs and artwork:** When you choose files or folders, the app reads the selected images on your device. It uses them to generate collages with your CPU and GPU. Your target photo, source images, sketch mask, collage settings and exported artwork are not uploaded to the Pinteresting authentication service.
-- **Public board browser (optional):** The app opens public Pinterest webpages in an isolated temporary browser session, where Pinterest may process network information and use its own session cookies. The app does not import cookies from your normal browser or request your login credentials. When you select Import visible pins, the app reads currently visible pin image URLs and downloads accessible images directly to your device without using the authentication service. The temporary browser storage is cleared on close. Pinterest may limit public browsing.
+- **Pinterest board browser (optional):** The app opens Pinterest webpages in an isolated Chromium browser. If you choose to sign in, you enter your credentials on Pinterest's own page; the app does not collect or store the raw password or copy cookies from your normal browser. Chromium's separate browser profile retains Pinterest cookies and site storage locally so sign-in can survive restarts, subject to Pinterest's session rules. When you select Import visible pins or enable optional Auto-import while scrolling, the app reads currently visible pin image URLs and downloads directly accessible images to your computer without using the authentication service. Auto-import is off on each browser opening. You can clear the saved browser session and cache using Forget saved login.
 - **Pinterest connection (optional):** If you choose to connect Pinterest, you authorize access to boards and pins using Pinterest's read-only authorization permissions (`boards:read` and `pins:read`). The desktop app uses the access token to obtain board names and identifiers, pin metadata and associated image URLs, and downloads images from Pinterest to your computer for your requested collage. The app does not request permissions to publish, modify or delete your boards or pins.
 - **Authentication information:** For browser sign-in, the authentication service receives an authorization code from Pinterest, exchanges it for an access token and, where available, a refresh token, and transfers the resulting tokens to your desktop app through an authenticated session. It also receives a refresh token when the app needs to renew its access. If you enter a developer token manually, the desktop app sends it directly to the Pinterest API rather than to the authentication service.
 - **Network and support information:** The authentication host necessarily handles connection information such as IP addresses and request timing. Its infrastructure may maintain operational or security logs. If you contact the publisher for assistance, the information you voluntarily provide may be used to address your request. Please do not send passwords, access tokens, private images or other sensitive information through a public issue.
@@ -23,7 +23,7 @@ Where data protection laws require a legal basis, processing needed to provide r
 
 ## 3. Storage and retention
 
-- The desktop app keeps authentication credentials in process memory, not in an app-managed persistent token database. Disconnecting or closing the app clears the active session. Logging into Pinterest in your browser may leave a separate browser session.
+- The API connection keeps access and refresh tokens in process memory, not in an app-managed persistent token database. Disconnecting or closing the app clears that API session. Separately, the built-in browser retains Pinterest site cookies and storage locally until expiry or you select Forget saved login. You can also sign out through Pinterest.
 - Imported images and the collage workspace are held locally in the application's memory during use. Disconnecting clears the connection but does not automatically remove artwork already imported into the workspace. Clear the image library, open a different target photo or close the app as appropriate. Your original files and exported PNGs remain on your device until you delete them.
 - The authentication service stores pending sign-in sessions temporarily in memory. They expire after ten minutes, or are removed on successful token retrieval or cancellation. The service does not maintain a persistent database of users, boards, images or tokens. Its hosting provider may retain infrastructure logs under its own settings and retention policies; the exact provider and retention period will be disclosed before public online login is enabled.
 - Support communications are kept only as needed to respond, maintain necessary records or comply with applicable obligations.
@@ -44,7 +44,7 @@ Depending on applicable law, you may have rights to access, correct, erase, rest
 
 ## 6. Security
 
-The app requests limited read-only permissions. The developer's Pinterest secret is held on the authentication service, not in the distributed EXE. The service uses HTTPS in production, randomly generated expiring authorization sessions and one-time authenticated token retrieval. The desktop app does not persist credentials in its own files. No system can guarantee perfect security; keep your operating system and application updated.
+The app requests limited read-only permissions. The developer's Pinterest secret is held on the authentication service, not in the distributed EXE. The service uses HTTPS in production, randomly generated expiring authorization sessions and one-time authenticated token retrieval. The app does not store raw passwords or API tokens in its own files; the built-in browser retains site session data as described above. No system can guarantee perfect security; keep your operating system and application updated.
 
 ## 7. Children and image rights
 
