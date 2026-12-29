@@ -1,14 +1,22 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, nativeImage } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 let win, token = '';
 const imageExt = /\.(png|jpe?g|webp|gif|bmp|avif)$/i;
 const mime = p => ({'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif','.bmp':'image/bmp','.avif':'image/avif'})[path.extname(p).toLowerCase()] || 'application/octet-stream';
-async function files(paths) {
+function compact(name, bytes, type){
+  const im=nativeImage.createFromBuffer(bytes);
+  if(!im.isEmpty()){
+    const {width,height}=im.getSize();const scale=Math.min(1,256/Math.max(width,height));
+    return {name,url:'data:image/png;base64,'+im.resize({width:Math.max(1,Math.round(width*scale)),height:Math.max(1,Math.round(height*scale))}).toPNG().toString('base64')};
+  }
+  return bytes.length<=2e6?{name,url:'data:'+type+';base64,'+bytes.toString('base64')}:null;
+}
+async function files(paths, thumbnail=false) {
   const result = [];
   for (const p of paths.slice(0, 1800)) {
     try { const s = await fs.stat(p); if (s.size > 30*1024*1024 || !imageExt.test(p)) continue;
-      result.push({name:path.basename(p),url:'data:'+mime(p)+';base64,'+(await fs.readFile(p)).toString('base64')});
+      const bytes=await fs.readFile(p);const item=thumbnail?compact(path.basename(p),bytes,mime(p)):{name:path.basename(p),url:'data:'+mime(p)+';base64,'+bytes.toString('base64')};if(item)result.push(item);
     } catch {}
   } return result;
 }
@@ -35,7 +43,7 @@ ipcMain.handle('target',async()=>{const r=await dialog.showOpenDialog(win,{prope
 ipcMain.handle('sources',async(_,folder)=>{
   const r=await dialog.showOpenDialog(win,{properties:folder?['openDirectory']:['openFile','multiSelections'],...(folder?{}:{filters:[{name:'Images',extensions:['png','jpg','jpeg','webp','bmp','gif','avif']}]})});
   if(r.canceled)return []; const paths=[]; if(folder) await walk(r.filePaths[0],paths);else paths.push(...r.filePaths);
-  return files(paths);
+  return files(paths,true);
 });
 ipcMain.handle('connect',async(_,value)=>{token=String(value).trim();try{return (await api('/boards')).map(b=>({id:b.id,name:b.name,pins:b.pin_count}));}catch(e){token='';throw e;}});
 ipcMain.handle('disconnect',()=>{token='';});
@@ -55,7 +63,7 @@ ipcMain.handle('pins',async(_,ids)=>{
     const r=await fetch(url,{signal:AbortSignal.timeout(20000),redirect:'error'});const ct=r.headers.get('content-type')||'';
     if(!r.ok||!ct.startsWith('image/')||Number(r.headers.get('content-length'))>10e6)continue;
     const bytes=Buffer.from(await r.arrayBuffer());if(bytes.length>10e6)continue;
-    out.push({name,url:'data:'+ct.split(';')[0]+';base64,'+bytes.toString('base64')});
+    const item=compact(name,bytes,ct.split(';')[0]);if(item)out.push(item);
   }catch{}}}));
   return out;
 });
