@@ -1,6 +1,6 @@
 {
   "name": "pinteresting",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Procedural photo collage studio",
   "author": "Pinteresting",
   "main": "main.cjs",
@@ -35,12 +35,14 @@
       "public-browser-preload.cjs",
       "public-browser.html",
       "public-browser.css",
-      "public-browser-ui.js"
+      "public-browser-ui.js",
+      "assets/icon.png"
     ],
     "win": {
       "target": "portable",
       "artifactName": "Pinteresting-${version}-Windows-x64.exe",
-      "signAndEditExecutable": false
+      "signExecutable": false,
+      "icon": "assets/icon.ico"
     }
   },
   "license": "SEE LICENSE IN LICENSE.md"

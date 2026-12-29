@@ -17,7 +17,7 @@ function installPublicBrowser({getEditor,compact}){
     isolated.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
     isolated.setPermissionCheckHandler(()=>false);
     if(!isolated.__pinterestingDownloadsGuard){isolated.on('will-download',event=>event.preventDefault());isolated.__pinterestingDownloadsGuard=true;}
-    const window=new BrowserWindow({parent:editor,modal:false,width:1050,height:850,minWidth:760,minHeight:520,title:'Pinteresting — Boards',backgroundColor:'#17181b',webPreferences:{preload:path.join(__dirname,'public-browser-preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+    const window=new BrowserWindow({icon:require('node:path').join(__dirname,'assets','icon.png'),parent:editor,modal:false,width:1050,height:850,minWidth:760,minHeight:520,title:'Pinteresting — Boards',backgroundColor:'#17181b',webPreferences:{preload:path.join(__dirname,'public-browser-preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
     const view=new WebContentsView({webPreferences:{session:isolated,contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
     const state={window,view,session:isolated,seen:new Set(),retryAfter:new Map(),controller:null,automatic:false,loading:false,auto:false,timer:null,processed:0};active=state;
     window.contentView.addChildView(view);
