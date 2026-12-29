@@ -1,0 +1,35 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {createServer}=require('./server.cjs');
+const {AuthClient}=require('../auth-client.cjs');
+test('OAuth browser flow, one-use polling, authorization and renewal',async(t)=>{
+  const calls=[];
+  const providerFetch=async(url,opt)=>{calls.push({url,opt});return Response.json({access_token:opt.body.get('grant_type')==='refresh_token'?'access2':'access1',refresh_token:'refresh1',expires_in:3600});};
+  const server=createServer({clientId:'client',clientSecret:'server-only-secret',publicUrl:'https://auth.example.test',providerFetch});
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>server.close());
+  const base='http://127.0.0.1:'+server.address().port;
+  const post=async(path,data,key)=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(key?{Authorization:'Bearer '+key}:{})},body:JSON.stringify(data)});
+  const start=await (await post('/oauth/start',{})).json();const url=new URL(start.authorization_url);
+  assert.equal(url.origin,'https://www.pinterest.com');assert.equal(url.searchParams.get('scope'),'boards:read,pins:read');
+  assert.equal(url.searchParams.get('redirect_uri'),'https://auth.example.test/oauth/callback');assert.ok(!JSON.stringify(start).includes('server-only-secret'));
+  assert.equal((await post('/oauth/poll',{session:start.session},'wrong')).status,404);
+  assert.equal((await fetch(base+'/oauth/callback?state=wrong&code=a')).status,400);
+  const callback=base+'/oauth/callback?state='+url.searchParams.get('state')+'&code=code1';
+  assert.equal((await fetch(callback)).status,200);assert.equal((await fetch(callback)).status,400);
+  const token=await (await post('/oauth/poll',{session:start.session},start.poll_key)).json();assert.equal(token.tokens.access_token,'access1');
+  assert.equal((await post('/oauth/poll',{session:start.session},start.poll_key)).status,404);
+  assert.equal(calls[0].opt.headers.Authorization,'Basic '+Buffer.from('client:server-only-secret').toString('base64'));
+  let clock=1000;
+  const client=new AuthClient({url:base,now:()=>clock,sleep:async()=>{},openBrowser:async(href)=>{const u=new URL(href);await fetch(base+'/oauth/callback?state='+u.searchParams.get('state')+'&code=code2');}});
+  await client.login();assert.equal(await client.access(),'access1');clock+=3600000;assert.equal(await client.access(),'access2');
+  client.clear();await assert.rejects(client.access(),/Connect/);
+});
+test('Reject insecure nonlocal authentication origin',()=>{assert.throws(()=>new AuthClient({url:'http://example.test',openBrowser:async()=>{}}),/HTTPS/);});
+test('Cancellation invalidates polling session',async(t)=>{
+  const server=createServer({clientId:'c',clientSecret:'s',publicUrl:'https://auth.example.test',providerFetch:async()=>{throw Error('must not exchange');}});
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>server.close());const base='http://127.0.0.1:'+server.address().port;
+  const post=(path,data,key)=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(key?{Authorization:'Bearer '+key}:{})},body:JSON.stringify(data)});
+  const start=await(await post('/oauth/start',{})).json();assert.equal((await post('/oauth/cancel',{session:start.session},start.poll_key)).status,200);
+  assert.equal((await post('/oauth/poll',{session:start.session},start.poll_key)).status,404);
+});

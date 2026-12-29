@@ -1,6 +1,38 @@
 {
-  "name": "pinteresting", "version": "0.1.0", "description": "Procedural photo collage studio", "author": "Pinteresting", "main": "main.cjs",
-  "scripts": {"start": "electron .", "test": "node --test test.cjs", "build:win": "electron-builder --win portable --x64"},
-  "devDependencies": {"electron": "^35.0.0", "electron-builder": "^26.0.12"},
-  "build": {"appId":"com.pinteresting.studio","productName":"Pinteresting","files":["main.cjs","preload.cjs","index.html","style.css","engine.js","layout-worker.js","renderer.js","package.json"],"win":{"target":"portable","artifactName":"Pinteresting-${version}-Windows-x64.exe","signAndEditExecutable":false}}
+  "name": "pinteresting",
+  "version": "0.2.0",
+  "description": "Procedural photo collage studio",
+  "author": "Pinteresting",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test.cjs auth-server/test.cjs",
+    "build:win": "electron-builder --win portable --x64",
+    "configure:auth": "node configure-auth.cjs"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.pinteresting.studio",
+    "productName": "Pinteresting",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "index.html",
+      "style.css",
+      "engine.js",
+      "layout-worker.js",
+      "renderer.js",
+      "package.json",
+      "auth-client.cjs",
+      "auth-config.json"
+    ],
+    "win": {
+      "target": "portable",
+      "artifactName": "Pinteresting-${version}-Windows-x64.exe",
+      "signAndEditExecutable": false
+    }
+  }
 }

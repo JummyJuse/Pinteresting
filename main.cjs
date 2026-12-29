@@ -1,7 +1,9 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, nativeImage } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-let win, token = '';
+let win;
+const {AuthClient}=require('./auth-client.cjs');
+const auth=new AuthClient({url:(!app.isPackaged&&process.env.PINTEREST_AUTH_URL)||require('./auth-config.json').url,openBrowser:url=>shell.openExternal(url)});
 const imageExt = /\.(png|jpe?g|webp|gif|bmp|avif)$/i;
 const mime = p => ({'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif','.bmp':'image/bmp','.avif':'image/avif'})[path.extname(p).toLowerCase()] || 'application/octet-stream';
 function compact(name, bytes, type){
@@ -28,12 +30,14 @@ async function walk(dir, out) {
   }
 }
 async function api(endpoint) {
-  if(!token) throw Error('Connect with a Pinterest access token first.');
   let all=[], bookmark;
   do {
     const url=new URL('https://api.pinterest.com/v5'+endpoint);
     url.searchParams.set('page_size','100'); if(bookmark) url.searchParams.set('bookmark',bookmark);
-    const r=await fetch(url,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
+    let access=await auth.access();
+    const request=token=>fetch(url,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000),redirect:'error'});
+    let r=await request(access);
+    if(r.status===401){access=await auth.access(true,access);r=await request(access);}
     if(!r.ok) throw Error('Pinterest returned '+r.status+' — confirm your token and read scopes.');
     const data=await r.json(); all.push(...(data.items||[])); bookmark=data.bookmark;
   } while(bookmark && all.length<10000);
@@ -45,8 +49,11 @@ ipcMain.handle('sources',async(_,folder)=>{
   if(r.canceled)return []; const paths=[]; if(folder) await walk(r.filePaths[0],paths);else paths.push(...r.filePaths);
   return files(paths,true);
 });
-ipcMain.handle('connect',async(_,value)=>{token=String(value).trim();try{return (await api('/boards')).map(b=>({id:b.id,name:b.name,pins:b.pin_count}));}catch(e){token='';throw e;}});
-ipcMain.handle('disconnect',()=>{token='';});
+const boards=async()=>(await api('/boards')).map(b=>({id:b.id,name:b.name,pins:b.pin_count}));
+ipcMain.handle('oauthAvailable',()=>!!auth.url);
+ipcMain.handle('oauthLogin',async()=>{await auth.login();return boards();});
+ipcMain.handle('connect',async(_,value)=>{auth.setManual(value);try{return await boards();}catch(e){auth.clear();throw e;}});
+ipcMain.handle('disconnect',()=>auth.clear());
 ipcMain.handle('pins',async(_,ids)=>{
   if(!Array.isArray(ids)||ids.some(id=>!/^\d+$/.test(id)))throw Error('Invalid board selection');
   const urls=new Map();
